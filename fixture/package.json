@@ -1,0 +1,5 @@
+{
+  "name": "night-watch-fixture",
+  "private": true,
+  "scripts": { "start": "node index.js", "broken": "REPLACE_ME" }
+}

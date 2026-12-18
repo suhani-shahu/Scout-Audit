@@ -1,0 +1,10 @@
+{
+  "name": "newcomer-night-watch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": { "build": "tsc -p tsconfig.json", "check": "npm run build && npm test", "start": "node dist/cli.js", "test": "node --test test/*.test.js", "sonar": "sonar-scanner", "quality-gate": "node scripts/check-quality-gate.mjs" },
+  "dependencies": { "@future-agi/omega-core": "latest", "@future-agi/omega-memory": "latest", "@future-agi/omega-sdk": "latest" },
+  "devDependencies": { "@types/node": "^22.10.0", "typescript": "^5.7.2" }
+}
