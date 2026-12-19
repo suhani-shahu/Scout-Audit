@@ -1,4 +1,5 @@
-import { access, appendFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { access, appendFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { defineHarness } from "@future-agi/omega-sdk";
 import { scanRepository } from "./scanner.js";
@@ -67,21 +68,32 @@ export async function runWorkflow(target: string, runRoot = "runs", resume = fal
   let scout = checkpoint?.scout;
   let result = checkpoint?.result;
   if (!result) {
-    const omegaTemp = path.resolve(runRoot, "omega-temp");
-    await mkdir(omegaTemp, { recursive: true });
-    process.env.TEMP = omegaTemp; process.env.TMP = omegaTemp; process.env.TMPDIR = omegaTemp;
-    const harness = await defineHarness({ name: "newcomer-night-watch", rootDir: path.join(runRoot, "omega-runtime"), sandbox: "local", budgetDefaults: { maxCostUsd: 0, maxTokens: 0, maxWallMs: 30_000 } }).start();
-    await log("omega_started");
+    const omegaTemp = await mkdtemp(path.join(tmpdir(), "newcomer-night-watch-"));
+    const previousTemp = { TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR };
+    process.env.TEMP = omegaTemp;
+    process.env.TMP = omegaTemp;
+    process.env.TMPDIR = omegaTemp;
     try {
-      if (!scout) {
-        scout = await runAgent(harness, "scout", () => scanRepository(target), mode, log);
-        await writeFile(path.join(runDir, "checkpoint.json"), JSON.stringify({ stage: "scout-complete", scout }, null, 2));
+      const harness = await defineHarness({ name: "newcomer-night-watch", rootDir: path.join(runRoot, "omega-runtime"), sandbox: "local", budgetDefaults: { maxCostUsd: 0, maxTokens: 0, maxWallMs: 30_000 } }).start();
+      await log("omega_started");
+      try {
+        if (!scout) {
+          scout = await runAgent(harness, "scout", () => scanRepository(target), mode, log);
+          await writeFile(path.join(runDir, "checkpoint.json"), JSON.stringify({ stage: "scout-complete", scout }, null, 2));
+        }
+        result = await runAgent(harness, "reviewer", () => reviewScout(scout!), mode, log);
+        await writeFile(path.join(runDir, "checkpoint.json"), JSON.stringify({ stage: "review-complete", scout, result }, null, 2));
+        await writeFile(path.join(runDir, "morning-report.md"), morningReport(result));
+        await log("omega_completed");
+      } finally { await harness.stop(); }
+    } finally {
+      for (const key of ["TEMP", "TMP", "TMPDIR"] as const) {
+        const value = previousTemp[key];
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
       }
-      result = await runAgent(harness, "reviewer", () => reviewScout(scout!), mode, log);
-      await writeFile(path.join(runDir, "checkpoint.json"), JSON.stringify({ stage: "review-complete", scout, result }, null, 2));
-      await writeFile(path.join(runDir, "morning-report.md"), morningReport(result));
-      await log("omega_completed");
-    } finally { await harness.stop(); }
+      await rm(omegaTemp, { recursive: true, force: true });
+    }
   } else {
     await log("checkpoint_resumed stage=review-complete");
     await writeFile(path.join(runDir, "morning-report.md"), morningReport(result));
