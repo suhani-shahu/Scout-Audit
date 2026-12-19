@@ -50,7 +50,7 @@ async function reviewScout(scout: ScanResult): Promise<ScanResult> {
 }
 
 function morningReport(result: ScanResult): string {
-  return [`# Newcomer Night Watch morning report`, ``, `Target: ${result.target}`, `Findings: ${result.findings.length}`, ``, ...result.findings.flatMap((f) => [`- **${f.severity}** ${f.code}: ${f.message} (${f.source}${f.line ? `:${f.line}` : ""})`, `  - Review: **${f.review?.status ?? "pending"}** — ${f.review?.evidence ?? "Not reviewed."}`]), ``, `## Review-only suggestions`, ...result.suggestions.map((s) => `- ${s.file}: ${s.proposedChange}`)].join("\\n") + "\\n";
+  return [`# Scout Audit morning report`, ``, `Target: ${result.target}`, `Findings: ${result.findings.length}`, ``, ...result.findings.flatMap((f) => [`- **${f.severity}** ${f.code}: ${f.message} (${f.source}${f.line ? `:${f.line}` : ""})`, `  - Review: **${f.review?.status ?? "pending"}** — ${f.review?.evidence ?? "Not reviewed."}`]), ``, `## Review-only suggestions`, ...result.suggestions.map((s) => `- ${s.file}: ${s.proposedChange}`)].join("\n") + "\n";
 }
 
 export async function runWorkflow(target: string, runRoot = "runs", resume = false): Promise<ScanResult> {
@@ -58,8 +58,7 @@ export async function runWorkflow(target: string, runRoot = "runs", resume = fal
   const stamp = new Date().toISOString().replace(/[:.]/g, "-"), runDir = path.join(runRoot, stamp);
   await mkdir(runDir, { recursive: true });
   const mode = process.env.OMEGA_MODE === "demo" ? "demo" : "hackathon";
-  const events: string[] = [];
-  const log: EventWriter = async (event) => { events.push(event); await writeFile(path.join(runDir, "events.log"), `${new Date().toISOString()} mode=${mode} ${events.join(" ")}\\n`); };
+  const log: EventWriter = async (event) => { await appendFile(path.join(runDir, "events.log"), `${new Date().toISOString()} mode=${mode} ${event}\n`); };
   let checkpoint: Checkpoint | undefined;
   if (resume) {
     const dirs = (await readdir(runRoot, { withFileTypes: true })).filter((entry) => entry.isDirectory()).sort((a, b) => b.name.localeCompare(a.name));
@@ -68,13 +67,13 @@ export async function runWorkflow(target: string, runRoot = "runs", resume = fal
   let scout = checkpoint?.scout;
   let result = checkpoint?.result;
   if (!result) {
-    const omegaTemp = await mkdtemp(path.join(tmpdir(), "newcomer-night-watch-"));
+    const omegaTemp = await mkdtemp(path.join(tmpdir(), "scout-audit-"));
     const previousTemp = { TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR };
     process.env.TEMP = omegaTemp;
     process.env.TMP = omegaTemp;
     process.env.TMPDIR = omegaTemp;
     try {
-      const harness = await defineHarness({ name: "newcomer-night-watch", rootDir: path.join(runRoot, "omega-runtime"), sandbox: "local", budgetDefaults: { maxCostUsd: 0, maxTokens: 0, maxWallMs: 30_000 } }).start();
+      const harness = await defineHarness({ name: "scout-audit", rootDir: path.join(runRoot, "omega-runtime"), sandbox: "local", budgetDefaults: { maxCostUsd: 0, maxTokens: 0, maxWallMs: 30_000 } }).start();
       await log("omega_started");
       try {
         if (!scout) {
@@ -111,21 +110,21 @@ export async function runUnattended(target: string, runRoot = "runs"): Promise<v
   let nextCycleAt = startedAt;
   let cycle = 0;
   const scheduleLog = path.join(runRoot, "unattended.log");
-  await appendFile(scheduleLog, `${new Date(startedAt).toISOString()} schedule-start duration_ms=${durationMs} interval_ms=${intervalMs}\\n`);
+  await appendFile(scheduleLog, `${new Date(startedAt).toISOString()} schedule-start duration_ms=${durationMs} interval_ms=${intervalMs}\n`);
   while (Date.now() < deadline) {
     const waitMs = Math.max(0, nextCycleAt - Date.now());
     if (waitMs) await new Promise((resolve) => setTimeout(resolve, waitMs));
     if (Date.now() >= deadline) break;
     cycle += 1;
     const cycleStarted = Date.now();
-    await appendFile(scheduleLog, `${new Date(cycleStarted).toISOString()} cycle-start cycle=${cycle}\\n`);
+    await appendFile(scheduleLog, `${new Date(cycleStarted).toISOString()} cycle-start cycle=${cycle}\n`);
     await runWorkflow(target, runRoot, false);
     const cycleEnded = Date.now();
-    await appendFile(scheduleLog, `${new Date(cycleEnded).toISOString()} cycle-end cycle=${cycle} elapsed_ms=${cycleEnded - cycleStarted}\\n`);
+    await appendFile(scheduleLog, `${new Date(cycleEnded).toISOString()} cycle-end cycle=${cycle} elapsed_ms=${cycleEnded - cycleStarted}\n`);
     nextCycleAt = startedAt + cycle * intervalMs;
   }
   const remaining = deadline - Date.now();
   if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
   const finishedAt = Date.now();
-  await appendFile(scheduleLog, `${new Date(finishedAt).toISOString()} schedule-end cycles=${cycle} elapsed_ms=${finishedAt - startedAt}\\n`);
+  await appendFile(scheduleLog, `${new Date(finishedAt).toISOString()} schedule-end cycles=${cycle} elapsed_ms=${finishedAt - startedAt}\n`);
 }

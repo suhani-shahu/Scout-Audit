@@ -1,0 +1,15 @@
+# Extracted from local runs/unattended.log; timestamps are UTC.
+2026-12-18T16:13:47.075Z schedule-start duration_ms=21600000 interval_ms=3600000
+2026-12-18T16:13:47.080Z cycle-start cycle=1
+2026-12-18T16:13:47.171Z cycle-end cycle=1 elapsed_ms=91
+2026-12-18T17:13:47.204Z cycle-start cycle=2
+2026-12-18T17:13:47.504Z cycle-end cycle=2 elapsed_ms=300
+2026-12-18T18:13:47.193Z cycle-start cycle=3
+2026-12-18T18:13:47.406Z cycle-end cycle=3 elapsed_ms=213
+2026-12-18T19:13:47.195Z cycle-start cycle=4
+2026-12-18T19:13:47.417Z cycle-end cycle=4 elapsed_ms=222
+2026-12-18T20:13:47.108Z cycle-start cycle=5
+2026-12-18T20:13:47.274Z cycle-end cycle=5 elapsed_ms=166
+2026-12-18T21:13:47.190Z cycle-start cycle=6
+2026-12-18T21:13:47.402Z cycle-end cycle=6 elapsed_ms=212
+2026-12-18T22:13:47.189Z schedule-end cycles=6 elapsed_ms=21600114
